@@ -5,10 +5,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Unzip source and find project
+        run: |
+          ZIP=$(ls *.zip 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$ZIP" ]; then
+            mkdir _src && unzip -q "$ZIP" -d _src
+            ROOT=_src
+          else
+            ROOT=.
+          fi
+          FILE=$(find "$ROOT" -name settings.gradle | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "settings.gradle not found"
+            find . -not -path './.git/*'
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: 17}
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.13'}
-      - run: gradle assembleDebug
+      - run: gradle assembleDebug --stacktrace
+        working-directory: ${{ env.PROJECT_DIR }}
       - uses: actions/upload-artifact@v4
-        with: {name: WakeSpark-apk, path: app/build/outputs/apk/debug/app-debug.apk}
+        with:
+          name: WakeSpark-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
